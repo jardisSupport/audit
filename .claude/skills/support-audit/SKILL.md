@@ -21,6 +21,7 @@ new AuditStore(DbConnectionInterface $connection, string $table = 'audit_entries
 public function write(Record $record, Operation $operation, RecordEvent $event, array $changes, ?string $key = null): void  // @param list<FieldChange>
 public function entriesOf(Record $record, int $limit, int $offset = 0): Page                                        // Page<Entry>, latest operation first
 public function deletedOf(string $tenant, string $kind, int $limit, int $offset = 0, ?string $key = null): Page     // Page<DeletedRecord>, latest delete first
+public function deletedRecord(string $tenant, string $kind, int $entry): ?DeletedRecord                             // by DeletedRecord::$entry; null when it exists again
 public function clear(Record $record, ?string $actor): int                                                         // rows emptied by this call
 
 // Handler/Change/CollectChanges: the values of one stored or deleted row -> list<FieldChange> for write()
@@ -48,7 +49,7 @@ FieldChange::reference(string $field, string|int|null $old, string|int|null $new
 FieldChange::grant(string $group, string|int|null $oldLevel, string|int|null $newLevel)   // $field = group
 
 Entry          { Operation $operation; RecordEvent $event; DateTimeImmutable $occurredAt; ?string $key; array $changes; ?DateTimeImmutable $clearedAt; ?string $clearedBy }
-DeletedRecord  { string $id; ?string $key; Operation $operation; DateTimeImmutable $occurredAt; ?DateTimeImmutable $clearedAt; ?string $clearedBy }
+DeletedRecord  { string $id; ?string $key; Operation $operation; DateTimeImmutable $occurredAt; ?DateTimeImmutable $clearedAt; ?string $clearedBy; int $entry }
 Page           { array $items; int $total; int $limit; int $offset }      // form of generated lists; negative limit or offset counts as 0
 ```
 
@@ -100,6 +101,7 @@ $page = $store->entriesOf($booking, limit: 20, offset: 0);          // Page: ite
 $page->items[0]->changes;                                           // list<FieldChange>, merged per field
 
 $store->deletedOf('north', 'Hotel.booking', 20, 0, key: 'B-2027-1');  // Page of DeletedRecord
+$store->deletedRecord('north', 'Hotel.booking', $entry);             // by DeletedRecord::$entry, or null
 $store->clear($booking, actor: '9');                                // number of rows emptied
 ```
 
@@ -124,7 +126,7 @@ use JardisSupport\Audit\Handler\Entry\DescribeEntry;
 - **Order of writing.** Entries are sorted by `id`, never by time.
 - **No-op saves.** `RecordEvent::Changed` without changes writes nothing; `Created` and `Deleted` always write.
 - **Created and deleted mean the record itself.** Changing, adding or removing a part (row below the record) or a companion (note, attachment) is `RecordEvent::Changed` of the record, with a `Part` in the change.
-- **Deleted records.** `deletedOf()` never lists a record that exists. When an id is given out again, the new record starts a new log and the former one is not shown in it; `clear()` empties both.
+- **Deleted records.** `deletedOf()` never lists a record that exists. Address a row by `DeletedRecord::$entry`, never by its operation: one operation can delete several records. When an id is given out again, the new record starts a new log and the former one is not shown in it; `clear()` empties both.
 - **Clearing.** Changes and business key of all rows written so far become `NULL`; operation, action, actor and time stay, and when and by whom it was cleared is noted. Change or delete first, clear last, in one transaction. A second clear keeps the first note.
 - **Values** are `string|int|float|bool|null` and compare strictly (`5` is not `'5'`): pass them in one normalised form. Bytes that are no UTF-8 are replaced by U+FFFD, the save does not fail.
 - **Changes of a row.** `CollectChanges` runs over the written columns (`$new`, column => value); `$old` may hold more, a missing old value is `null`. `$new === null` means deleted: all columns of `$old`, without a new value. `$forms` (column => `ChangeType` or `null`) says how a column is kept: `Secret` without values, `Reference` as a number, `null` not at all, not named = `Value`. `Grant` is not allowed here. Strictly equal values are no change.

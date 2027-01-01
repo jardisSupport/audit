@@ -6,6 +6,13 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2027-01-01
+
+### Added
+
+- `DeletedRecord::$entry`, the number of the delete entry, and `AuditStore::deletedRecord()`, which finds a deleted
+  record by it. One operation can delete several records, so its id is no address; the number is, also after clearing.
+
 ## [0.1.3] - 2027-01-01
 
 ### Added

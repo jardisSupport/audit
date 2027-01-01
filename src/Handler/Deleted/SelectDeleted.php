@@ -20,7 +20,7 @@ final class SelectDeleted
     ) {
     }
 
-    public function __invoke(string $tenant, string $kind, ?string $key): DbQueryBuilderInterface
+    public function __invoke(string $tenant, string $kind, ?string $key, ?int $entry = null): DbQueryBuilderInterface
     {
         $createdAgain = (new DbQuery())
             ->select('1')
@@ -38,6 +38,9 @@ final class SelectDeleted
             ->and('gone.event')->equals(RecordEvent::Deleted->value);
         if ($key !== null) {
             $query = $query->and('gone.record_key')->equals($key);
+        }
+        if ($entry !== null) {
+            $query = $query->and('gone.id')->equals($entry);
         }
         $query = $query->notExists($createdAgain);
         \assert($query instanceof DbQueryBuilderInterface);
