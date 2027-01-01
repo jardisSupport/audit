@@ -15,6 +15,10 @@ use JardisSupport\Audit\Data\Part;
  */
 final class MergeChanges
 {
+    public function __construct(private readonly NarrowReference $narrow = new NarrowReference())
+    {
+    }
+
     /**
      * @param list<FieldChange> $changes
      * @return list<FieldChange>
@@ -49,20 +53,15 @@ final class MergeChanges
             // Only reference() and grant() create these types, both without float and bool.
             ChangeType::Reference => FieldChange::reference(
                 $last->field,
-                $this->number($first->old),
-                $this->number($last->new),
+                ($this->narrow)($first->old),
+                ($this->narrow)($last->new),
                 $part,
             ),
             ChangeType::Grant => FieldChange::grant(
                 $last->field,
-                $this->number($first->old),
-                $this->number($last->new),
+                ($this->narrow)($first->old),
+                ($this->narrow)($last->new),
             ),
         };
-    }
-
-    private function number(string|int|float|bool|null $value): string|int|null
-    {
-        return is_int($value) || $value === null ? $value : (string) $value;
     }
 }
