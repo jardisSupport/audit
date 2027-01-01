@@ -156,6 +156,73 @@ abstract class AuditStoreTestCase extends TestCase
         ], $pages);
     }
 
+    public function testWithoutGrantsTheyAreMissingFromEntriesTotalAndPages(): void
+    {
+        $grant = FieldChange::grant('5', null, 'edit');
+        $field = static fn (string $old, string $new): FieldChange => FieldChange::value('departure', $old, $new);
+        $all = [
+            'grants' => ['5' => [null, 'edit']],
+            'both' => ['departure' => ['A', 'B'], '5' => [null, 'edit']],
+        ];
+        // rows of one operation (null: cleared after writing) => changes with grants, changes without (null: no entry)
+        $cases = [
+            'only grants' => [[[$grant]], $all['grants'], null],
+            'only grants, cleared' => [[[$grant], null], [], null],
+            'grants in a row of their own' => [[[$field('A', 'B')], [$grant]], $all['both'], ['departure' => ['A', 'B']]],
+            'grants in the row of a field' => [[[$field('A', 'B'), $grant]], $all['both'], ['departure' => ['A', 'B']]],
+            'there and back' => [[[$field('A', 'B')], [$field('B', 'A')]], [], []],
+            'there and back with grants' => [
+                [[$field('A', 'B')], [$field('B', 'A'), $grant], [$grant]], $all['grants'], [],
+            ],
+            'field, cleared' => [[[$field('A', 'B'), $grant], null], [], []],
+        ];
+        foreach ($cases as $case => [$rows, $with, $without]) {
+            $record = $this->record($case);
+            foreach ($rows as $changes) {
+                $changes === null
+                    ? $this->store->clear($record, '9')
+                    : $this->store->write($record, new Operation('op-1', 'Save'), RecordEvent::Changed, $changes);
+            }
+            foreach ([[true, $with], [false, $without]] as [$grants, $expected]) {
+                $page = $this->store->entriesOf($record, 10, grants: $grants);
+                self::assertSame($expected === null ? [] : [['op-1', $expected]], $this->short($page), $case);
+                self::assertSame(count($page->items), $page->total, $case);
+                self::assertSame(RecordEvent::Changed, ($page->items[0] ?? null)?->event ?? RecordEvent::Changed);
+            }
+        }
+    }
+
+    public function testWithoutGrantsPagesOrderAndTimeComeFromTheVisibleRows(): void
+    {
+        $grant = [FieldChange::grant('5', null, 'edit')];
+        $this->store->write(
+            $this->record(),
+            new Operation('op-1', 'Create'),
+            RecordEvent::Created,
+            [FieldChange::value('departure', null, 'A'), ...$grant],
+        );
+        $this->save('op-2', 'A', 'B');
+        $this->store->write($this->record(), new Operation('op-3', 'Share'), RecordEvent::Changed, $grant);
+        $this->save('op-4', 'B', 'C');
+        $this->connection->pdo()->exec("UPDATE audit_entries SET occurred_at = '2026-12-31 14:05:00'");
+        $this->store->write($this->record(), new Operation('op-2', 'Booking.Rebook'), RecordEvent::Changed, $grant);
+
+        $seen = [];
+        foreach ([true, false] as $grants) {
+            foreach ([0, 1, 2, 3, 4] as $offset) {
+                $page = $this->store->entriesOf($this->record(), 1, $offset, $grants);
+                self::assertSame($grants ? 4 : 3, $page->total);
+                array_push($seen, ...array_column($this->short($page), 0));
+            }
+        }
+        self::assertSame(['op-2', 'op-4', 'op-3', 'op-1', 'op-4', 'op-2', 'op-1'], $seen);
+
+        [, $rebooked, $created] = $this->store->entriesOf($this->record(), 10, grants: false)->items;
+        self::assertSame('2026-12-31 14:05:00', $rebooked->occurredAt->format('Y-m-d H:i:s'));
+        self::assertSame(RecordEvent::Created, $created->event);
+        self::assertSame(['departure'], array_column($created->changes, 'field'));
+    }
+
     public function testAPageOfNegativeOrZeroSizeIsEmptyAndStillCounts(): void
     {
         $this->save('op-1', 'A', 'B', event: RecordEvent::Deleted);

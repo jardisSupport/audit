@@ -22,7 +22,7 @@ final class FindOperations
     /**
      * @return list<string> operation ids
      */
-    public function __invoke(Record $record, int $firstId, int $limit, int $offset): array
+    public function __invoke(Record $record, int $firstId, int $limit, int $offset, bool $grants): array
     {
         $query = (new DbQuery())
             ->select('operation_id, MAX(id) AS last_id')
@@ -31,6 +31,9 @@ final class FindOperations
             ->and('kind')->equals($record->kind)
             ->and('record_id')->equals($record->id)
             ->and('id')->greaterEquals($firstId);
+        if (!$grants) {
+            $query = $query->and('event')->notEquals(WriteEntry::GRANTS_ONLY);
+        }
         \assert($query instanceof DbQueryBuilderInterface);
 
         $prepared = $query

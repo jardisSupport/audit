@@ -98,12 +98,14 @@ final class AuditStore
 
     /**
      * One page of the log of a record, the latest operation first; each operation is one entry, complete on its page.
+     * Without $grants the changes of access grants are left out without a trace: an operation that changed nothing else
+     * is missing from items and total, and order and time of the others come from their remaining rows.
      *
      * @return Page<Entry>
      */
-    public function entriesOf(Record $record, int $limit, int $offset = 0): Page
+    public function entriesOf(Record $record, int $limit, int $offset = 0, bool $grants = true): Page
     {
-        return ($this->findEntries)($record, $limit, $offset);
+        return ($this->findEntries)($record, $limit, $offset, $grants);
     }
 
     /**

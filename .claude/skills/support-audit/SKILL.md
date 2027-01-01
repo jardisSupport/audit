@@ -19,7 +19,7 @@ One Orchestrator `AuditStore` in `src/` root; each method delegates to one Closu
 new AuditStore(DbConnectionInterface $connection, string $table = 'audit_entries')
 
 public function write(Record $record, Operation $operation, RecordEvent $event, array $changes, ?string $key = null): void  // @param list<FieldChange>
-public function entriesOf(Record $record, int $limit, int $offset = 0): Page                                        // Page<Entry>, latest operation first
+public function entriesOf(Record $record, int $limit, int $offset = 0, bool $grants = true): Page                  // Page<Entry>, latest operation first
 public function deletedOf(string $tenant, string $kind, int $limit, int $offset = 0, ?string $key = null): Page     // Page<DeletedRecord>, latest delete first
 public function deletedRecord(string $tenant, string $kind, int $entry): ?DeletedRecord                             // by DeletedRecord::$entry; null when it exists again
 public function clear(Record $record, ?string $actor): int                                                         // rows emptied by this call
@@ -61,7 +61,7 @@ Page           { array $items; int $total; int $limit; int $offset }      // for
 | `kind` | `VARCHAR(191)` | `VARCHAR(191)` | `TEXT` | kind of record |
 | `record_id` | `VARCHAR(191)` | `VARCHAR(191)` | `TEXT` | number or UUID |
 | `record_key` | `TEXT`, null | `TEXT`, null | `TEXT`, null | business key at that time |
-| `event` | `SMALLINT` | `SMALLINT` | `INTEGER` | 1 = created, 2 = changed, 3 = deleted |
+| `event` | `SMALLINT` | `SMALLINT` | `INTEGER` | 1 = created, 2 = changed, 3 = deleted, 4 = changed, access grants only (read as `RecordEvent::Changed`) |
 | `operation_id` | `VARCHAR(36)` | `VARCHAR(36)` | `TEXT` | joins the saves of one operation |
 | `action` | `VARCHAR(255)` | `VARCHAR(255)` | `TEXT` | outermost action |
 | `actor` | `VARCHAR(191)`, null | `VARCHAR(191)`, null | `TEXT`, null | user, null = nobody signed in |
@@ -124,6 +124,7 @@ use JardisSupport\Audit\Handler\Entry\DescribeEntry;
 ## RULES
 - **One entry per operation.** All saves that share an operation id are read as one entry: per field the first old and the last new value. A field that ends with its first value drops out; the entry stays. Paging counts operations, so an entry is always complete on its page.
 - **Order of writing.** Entries are sorted by `id`, never by time.
+- **Without grants.** `entriesOf($record, $limit, grants: false)` leaves out the changes of access grants without a trace, for readers who may not see them: an operation that changed nothing else is missing from items and `total`, also after clearing; order and time of the others come from their remaining rows. Who may see them is your decision.
 - **No-op saves.** `RecordEvent::Changed` without changes writes nothing; `Created` and `Deleted` always write.
 - **Created and deleted mean the record itself.** Changing, adding or removing a part (row below the record) or a companion (note, attachment) is `RecordEvent::Changed` of the record, with a `Part` in the change.
 - **Deleted records.** `deletedOf()` never lists a record that exists. Address a row by `DeletedRecord::$entry`, never by its operation: one operation can delete several records. When an id is given out again, the new record starts a new log and the former one is not shown in it; `clear()` empties both.

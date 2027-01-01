@@ -50,11 +50,12 @@ final class FindDeleted
                 ->orderBy('gone.id', 'DESC')
                 ->limit($limit, $offset)
         );
-        $counted = $this->fetch(
+        // An entry number finds one row at most, so there is nothing to count.
+        $total = $entry !== null ? count($rows) : (int) ($this->fetch(
             ($this->selectDeleted)($tenant, $kind, $key, $entry)->select('COUNT(*) AS total')
-        );
+        )[0]['total'] ?? 0);
 
-        return new Page(array_map($this->build(...), $rows), (int) ($counted[0]['total'] ?? 0), $limit, $offset);
+        return new Page(array_map($this->build(...), $rows), $total, $limit, $offset);
     }
 
     /**
