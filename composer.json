@@ -1,0 +1,54 @@
+{
+    "name": "jardissupport/audit",
+    "homepage": "https://jardis.io",
+    "description": "Append-only audit log on a SQL table for PHP DDD applications — who changed what on a record and when, one entry per operation, paged history, deleted records and clearing of personal content, built from jardissupport/dbquery and jardissupport/repository, framework-free, no transaction of its own",
+    "type": "library",
+    "license": "MIT",
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "authors": [
+        {
+            "name": "Jardis Development",
+            "email": "jardisDev@headgent.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.3",
+        "jardissupport/contracts": "^2.21",
+        "jardissupport/dbquery": "^1.3.1",
+        "jardissupport/repository": "^1.10"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "10.5.63",
+        "phpstan/phpstan": "2.2.3",
+        "squizlabs/php_codesniffer": "3.13.6",
+        "jardisadapter/dbconnection": "^1.2",
+        "jardissupport/migration": "^0.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "JardisSupport\\Audit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "JardisSupport\\Audit\\Tests\\": "tests/"
+        }
+    },
+    "support": {
+        "issues": "https://github.com/jardisSupport/audit/issues",
+        "docs": "https://docs.jardis.io/en/support/audit",
+        "email": "jardisDev@headgent.com"
+    },
+    "keywords": [
+        "audit",
+        "audit-log",
+        "audit-trail",
+        "history",
+        "php",
+        "domain-driven-design",
+        "hexagonal-architecture",
+        "jardis",
+        "headgent"
+    ]
+}
