@@ -6,6 +6,13 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2027-01-01
+
+### Added
+
+- `Handler\Change\CollectChanges`: turns the values of one stored or deleted row into its list of `FieldChange`, each
+  column by its form (`Value`, `Secret`, `Reference`, or not kept).
+
 ## [0.1.1] - 2027-01-01
 
 ### Added
