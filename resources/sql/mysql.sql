@@ -1,6 +1,7 @@
 -- jardissupport/audit: append-only log table for AuditStore (MySQL / MariaDB)
 -- One row = one save of one record; the rows of one operation_id are read as one entry, ordered by id, never by time.
--- event: 1 = created, 2 = changed, 3 = deleted (the record itself, never a part or companion of it).
+-- event: 1 = created, 2 = changed, 3 = deleted (the record itself, never a part or companion of it),
+-- 4 = changed, access grants only (written and read by the package alone; shown as changed).
 -- changes is a JSON list; cleared rows hold NULL in changes and record_key. Times are UTC. Default name: audit_entries.
 CREATE TABLE IF NOT EXISTS audit_entries (
     id           BIGINT NOT NULL AUTO_INCREMENT,

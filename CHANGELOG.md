@@ -6,6 +6,19 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2027-01-01
+
+### Added
+
+- `AuditStore::entriesOf()` takes `bool $grants = true`. With `false` the changes of access grants are left out without
+  a trace: an operation that changed nothing else is missing from items and total, also after clearing.
+
+### Changed
+
+- A change made of access grants only is stored with `event` 4 and still read as `RecordEvent::Changed`. Rows written
+  before keep 2: without grants they appear as an entry without changes.
+- `AuditStore::deletedRecord()` runs one query instead of two.
+
 ## [0.1.4] - 2027-01-01
 
 ### Added

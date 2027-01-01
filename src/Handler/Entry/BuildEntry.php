@@ -6,6 +6,7 @@ namespace JardisSupport\Audit\Handler\Entry;
 
 use Closure;
 use DateTimeImmutable;
+use JardisSupport\Audit\Data\ChangeType;
 use JardisSupport\Audit\Data\Entry;
 use JardisSupport\Audit\Data\FieldChange;
 use JardisSupport\Audit\Data\Operation;
@@ -29,7 +30,7 @@ final class BuildEntry
     /**
      * @param non-empty-list<array<string, mixed>> $rows
      */
-    public function __invoke(array $rows): Entry
+    public function __invoke(array $rows, bool $grants): Entry
     {
         $changes = [];
         $events = [];
@@ -42,6 +43,12 @@ final class BuildEntry
                 $clearedAt = $row['cleared_at'];
                 $clearedBy = $row['cleared_by'];
             }
+        }
+        if (!$grants) {
+            $changes = array_values(array_filter(
+                $changes,
+                static fn (FieldChange $change): bool => $change->type !== ChangeType::Grant,
+            ));
         }
         $first = $rows[0];
         $occurredAt = ($this->parseUtc)($rows[count($rows) - 1]['occurred_at']);
