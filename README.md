@@ -8,13 +8,13 @@
 
 > Part of **[Jardis](https://jardis.io)** — the Domain-Driven Design platform for PHP. You model your domain; Jardis generates the production-ready hexagonal code (DTOs, Command/Query handlers, repositories, persistence). This package is part of the open-source foundation that generated code runs on.
 
-**An append-only audit log without framework coupling.** It keeps who changed what on a record and when, inside the transaction of the change: one entry per operation, paged per record, with a list of deleted records and a way to empty personal content. Built from `jardissupport/dbquery` and `jardissupport/repository`. No HTTP layer, no user model, no transaction of its own. Pure support package.
+**An append-only audit log without framework coupling.** It keeps who changed what on a record and when, inside the transaction of the change: one entry per operation, paged per record, with a list of deleted records and a way to empty personal content. Built from `jardissupport/dbquery`, `jardissupport/repository` and `jardissupport/data`. No HTTP layer, no user model, no transaction of its own. Pure support package.
 
 ---
 
 ## Why This Package?
 
-- **One class to learn** — `AuditStore` with four methods. `CollectChanges` turns a row into changes, everything else is data
+- **One class to learn** — `AuditStore` with four methods. `CollectChanges` turns a row into changes, `DescribeEntry` an entry into an answer, everything else is data
 - **Complete or not at all** — the entry is written in the transaction of the save
 - **One entry per operation** — several saves are read as one, first old and last new value per field
 - **Append-only** — `clear()` empties content, nothing else touches a row
@@ -76,6 +76,22 @@ $changes = (new CollectChanges())(
 );                                                                              // departure and door_code
 ```
 
+An entry as the answer for the outside, with names instead of columns:
+
+```php
+use JardisSupport\Audit\Handler\Entry\DescribeEntry;
+
+(new DescribeEntry())($page->items[0], 'booking', [
+    'booking' => [
+        'departure' => ['name' => 'departure', 'label' => 'Departure', 'wire' => 'date'],
+        'doorCode'  => ['name' => 'doorCode', 'hidden' => true],      // never with values
+    ],
+    'room' => ['id' => ['name' => 'id', 'row' => true]],              // shown as created or deleted
+], ['Booking.Rebook' => 'Rebook', 'room' => 'Room']);
+// ['action' => ['name' => 'Booking.Rebook', 'label' => 'Rebook'], 'occurredAt' => '2027-01-03T08:30:00+00:00', ...,
+//  'changes' => [['part' => null, 'type' => 'value', 'field' => [...], 'old' => '2027-01-03', 'new' => '2027-01-05'], ...]]
+```
+
 ## Behaviour
 
 - **One entry per operation.** All saves that share an operation id are read as one entry: per field the first old and the last new value. A field that ends with its first value drops out; the entry stays. Paging counts operations, so an entry is always complete on its page.
@@ -86,6 +102,13 @@ $changes = (new CollectChanges())(
 - **Clearing.** Changes and business key of all rows written so far become `NULL`; operation, action, actor and time stay, and when and by whom it was cleared is noted. Change or delete first, clear last, in one transaction. A second clear keeps the first note.
 - **Values** are `string|int|float|bool|null` and compare strictly (`5` is not `'5'`): pass them in one normalised form. Bytes that are no UTF-8 are replaced by U+FFFD, the save does not fail.
 - **Changes of a row.** `CollectChanges` runs over the written columns (`$new`, column => value); `$old` may hold more, a missing old value is `null`. `$new === null` means deleted: all columns of `$old`, without a new value. `$forms` (column => `ChangeType` or `null`) says how a column is kept: `Secret` without values, `Reference` as a number, `null` not at all, not named = `Value`. `Grant` is not allowed here. Strictly equal values are no change.
+- **Answer for the outside.** `DescribeEntry` returns `action {name, label}`, `occurredAt`, `actor`, `event` (`created|changed|deleted`), `clearedAt`, `clearedBy`, `changes`. `actor`, `clearedBy` and the `group` of a grant are the stored numbers as text; the caller resolves them. Operation id, business key and the id of a part are not in the answer. A missing label is the name.
+- **Shape of a described change.** `part` (`{name, label, key}` or `null`), `type`, and by type:
+  - `value`: `field {name, label}`, `old`, `new`, both in the `wire` format (`date`, `date-time`, `time`, `boolean` of `jardissupport/data` `ProjectWire`; without one as stored). What does not fit the format becomes `null`.
+  - `secret`, `reference`: `field` only. `hidden`: `field` only; the column was stored with its values and is hidden today, read it as "changed".
+  - `created`, `deleted`: neither `field` nor values; the `row` column (number of the row) of a part began or ended. The `row` column of the record itself is left out.
+  - `grant`: `group`, `old`, `new` (levels), no `field`.
+  - A part or column missing in `$fields` keeps its technical name and stored type, without values.
 
 ---
 
@@ -123,6 +146,7 @@ AuditStore (Orchestrator)
   ├── Handler/Deleted/FindDeleted     page of deleted records (SelectDeleted: the set)
   └── Handler/Entry/ClearRecord       empty content and key, note who and when
 
+Handler/Entry/   DescribeEntry (called directly, after entriesOf()) -> Handler/Change/DescribeChange -> ProjectValues
 Handler/Change/  CollectChanges (called directly, before write()), EncodeChanges, DecodeChanges, MergeChanges, NarrowReference
 Handler/Time/    FormatUtcNow, ParseUtc
 Handler/Table/   AssertTableName
@@ -136,7 +160,7 @@ Data/  Record, Operation, RecordEvent, FieldChange, ChangeType, Part, Entry, Del
 - **No transaction of its own** — call it on the connection and inside the transaction of the save, then both commit or roll back together
 - **No other way to change or remove rows** than `clear()`; no retention, no undo
 - **No reading of old states** — you pass the changes, or the old and new values of a row to `CollectChanges`
-- **No access check and no names** — who may read, and how users, groups and fields are called, is your domain
+- **No access check and no names of its own** — who may read, and how users and groups are called, is your domain; names of fields, parts and actions you pass to `DescribeEntry`
 - **No removal of secrets from your data** — use `FieldChange::secret()`, and never put a secret in a key or `Part`
 - **No table creation** — `jardissupport/migration` finds `resources/sql/`, or you run the DDL
 

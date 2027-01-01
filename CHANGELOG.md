@@ -6,6 +6,14 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2027-01-01
+
+### Added
+
+- `Handler\Entry\DescribeEntry`: turns a read `Entry` into the answer for the outside, with names and labels instead of
+  columns and values in wire format. Secrets, references and columns hidden today come without values.
+- Requires `jardissupport/data` ^1.6 (`ProjectWire`).
+
 ## [0.1.2] - 2027-01-01
 
 ### Added
