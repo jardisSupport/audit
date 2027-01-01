@@ -6,6 +6,8 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2027-01-01
+
 ### Added
 
 - `AuditStore::entriesOf()` takes `bool $grants = true`. With `false` the changes of access grants are left out without
