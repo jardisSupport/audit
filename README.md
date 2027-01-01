@@ -14,7 +14,7 @@
 
 ## Why This Package?
 
-- **One class to learn** — `AuditStore` with four methods. Everything else is data
+- **One class to learn** — `AuditStore` with four methods. `CollectChanges` turns a row into changes, everything else is data
 - **Complete or not at all** — the entry is written in the transaction of the save
 - **One entry per operation** — several saves are read as one, first old and last new value per field
 - **Append-only** — `clear()` empties content, nothing else touches a row
@@ -63,6 +63,19 @@ $store->deletedOf('north', 'Hotel.booking', 20, 0, key: 'B-2027-1');  // Page of
 $store->clear($booking, actor: '9');                                // number of rows emptied
 ```
 
+Instead of naming each change, let `CollectChanges` compare the values of a row:
+
+```php
+use JardisSupport\Audit\Data\ChangeType;
+use JardisSupport\Audit\Handler\Change\CollectChanges;
+
+$changes = (new CollectChanges())(
+    ['departure' => '2027-01-05', 'door_code' => 'x2', 'updated_at' => $now],   // written columns; null: row deleted
+    ['departure' => '2027-01-03', 'door_code' => 'x1', 'updated_at' => $then],  // old values
+    ['door_code' => ChangeType::Secret, 'updated_at' => null],                  // null: not kept; not named: Value
+);                                                                              // departure and door_code
+```
+
 ## Behaviour
 
 - **One entry per operation.** All saves that share an operation id are read as one entry: per field the first old and the last new value. A field that ends with its first value drops out; the entry stays. Paging counts operations, so an entry is always complete on its page.
@@ -72,6 +85,7 @@ $store->clear($booking, actor: '9');                                // number of
 - **Deleted records.** `deletedOf()` never lists a record that exists. When an id is given out again, the new record starts a new log and the former one is not shown in it; `clear()` empties both.
 - **Clearing.** Changes and business key of all rows written so far become `NULL`; operation, action, actor and time stay, and when and by whom it was cleared is noted. Change or delete first, clear last, in one transaction. A second clear keeps the first note.
 - **Values** are `string|int|float|bool|null` and compare strictly (`5` is not `'5'`): pass them in one normalised form. Bytes that are no UTF-8 are replaced by U+FFFD, the save does not fail.
+- **Changes of a row.** `CollectChanges` runs over the written columns (`$new`, column => value); `$old` may hold more, a missing old value is `null`. `$new === null` means deleted: all columns of `$old`, without a new value. `$forms` (column => `ChangeType` or `null`) says how a column is kept: `Secret` without values, `Reference` as a number, `null` not at all, not named = `Value`. `Grant` is not allowed here. Strictly equal values are no change.
 
 ---
 
@@ -109,7 +123,7 @@ AuditStore (Orchestrator)
   ├── Handler/Deleted/FindDeleted     page of deleted records (SelectDeleted: the set)
   └── Handler/Entry/ClearRecord       empty content and key, note who and when
 
-Handler/Change/  EncodeChanges, DecodeChanges, MergeChanges
+Handler/Change/  CollectChanges (called directly, before write()), EncodeChanges, DecodeChanges, MergeChanges, NarrowReference
 Handler/Time/    FormatUtcNow, ParseUtc
 Handler/Table/   AssertTableName
 Data/  Record, Operation, RecordEvent, FieldChange, ChangeType, Part, Entry, DeletedRecord, Page
@@ -121,7 +135,7 @@ Data/  Record, Operation, RecordEvent, FieldChange, ChangeType, Part, Entry, Del
 
 - **No transaction of its own** — call it on the connection and inside the transaction of the save, then both commit or roll back together
 - **No other way to change or remove rows** than `clear()`; no retention, no undo
-- **No comparison of old and new states** — you pass the changes
+- **No reading of old states** — you pass the changes, or the old and new values of a row to `CollectChanges`
 - **No access check and no names** — who may read, and how users, groups and fields are called, is your domain
 - **No removal of secrets from your data** — use `FieldChange::secret()`, and never put a secret in a key or `Part`
 - **No table creation** — `jardissupport/migration` finds `resources/sql/`, or you run the DDL
