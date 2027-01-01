@@ -21,6 +21,7 @@ new AuditStore(DbConnectionInterface $connection, string $table = 'audit_entries
 public function write(Record $record, Operation $operation, RecordEvent $event, array $changes, ?string $key = null): void  // @param list<FieldChange>
 public function entriesOf(Record $record, int $limit, int $offset = 0): Page                                        // Page<Entry>, latest operation first
 public function deletedOf(string $tenant, string $kind, int $limit, int $offset = 0, ?string $key = null): Page     // Page<DeletedRecord>, latest delete first
+public function deletedRecord(string $tenant, string $kind, int $entry): ?DeletedRecord                             // by DeletedRecord::$entry; null when it exists again
 public function clear(Record $record, ?string $actor): int                                                         // rows emptied by this call
 
 // Handler/Change/CollectChanges: the values of one stored or deleted row -> list<FieldChange> for write()
@@ -48,7 +49,7 @@ FieldChange::reference(string $field, string|int|null $old, string|int|null $new
 FieldChange::grant(string $group, string|int|null $oldLevel, string|int|null $newLevel)   // $field = group
 
 Entry          { Operation $operation; RecordEvent $event; DateTimeImmutable $occurredAt; ?string $key; array $changes; ?DateTimeImmutable $clearedAt; ?string $clearedBy }
-DeletedRecord  { string $id; ?string $key; Operation $operation; DateTimeImmutable $occurredAt; ?DateTimeImmutable $clearedAt; ?string $clearedBy }
+DeletedRecord  { string $id; ?string $key; Operation $operation; DateTimeImmutable $occurredAt; ?DateTimeImmutable $clearedAt; ?string $clearedBy; int $entry }
 Page           { array $items; int $total; int $limit; int $offset }      // form of generated lists; negative limit or offset counts as 0
 ```
 
@@ -100,6 +101,7 @@ $page = $store->entriesOf($booking, limit: 20, offset: 0);          // Page: ite
 $page->items[0]->changes;                                           // list<FieldChange>, merged per field
 
 $store->deletedOf('north', 'Hotel.booking', 20, 0, key: 'B-2027-1');  // Page of DeletedRecord
+$store->deletedRecord('north', 'Hotel.booking', $entry);             // by DeletedRecord::$entry, or null
 $store->clear($booking, actor: '9');                                // number of rows emptied
 ```
 

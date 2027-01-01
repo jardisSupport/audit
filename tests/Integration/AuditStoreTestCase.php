@@ -124,6 +124,10 @@ abstract class AuditStoreTestCase extends TestCase
         }
         self::assertSame(0, $this->store->entriesOf(new Record('north', 'Shop.booking', '1'), 10)->total);
         self::assertSame(0, $this->store->deletedOf('north', 'Shop.booking', 10)->total);
+        $entry = $this->store->deletedOf('north', self::KIND, 1)->items[0]->entry;
+        self::assertSame('1', $this->store->deletedRecord('north', self::KIND, $entry)?->id);
+        self::assertNull($this->store->deletedRecord('south', self::KIND, $entry));
+        self::assertNull($this->store->deletedRecord('north', 'Shop.booking', $entry));
 
         self::assertSame(['1'], $this->deletedIds(self::MAIL));
         self::assertSame(['departure' => ['A', null]], $this->short($this->store->entriesOf($this->record(), 10))[0][1]);
@@ -251,6 +255,7 @@ abstract class AuditStoreTestCase extends TestCase
         self::assertSame(['1', null], [$deleted->id, $deleted->key]);
         self::assertEquals([$entries[0]->clearedAt, null], [$deleted->clearedAt, $deleted->clearedBy]);
         self::assertSame([], $this->deletedIds(self::MAIL));
+        self::assertEquals($deleted, $this->store->deletedRecord('north', self::KIND, $deleted->entry));
         self::assertSame('other', $this->store->entriesOf($this->record('2'), 10)->items[0]->key);
     }
 
@@ -265,10 +270,14 @@ abstract class AuditStoreTestCase extends TestCase
 
         $this->save('op-3', 'A', null, event: RecordEvent::Deleted);
         self::assertSame(['1'], $this->deletedIds());
+        $entry = $this->store->deletedOf('north', self::KIND, 1)->items[0]->entry;
+        self::assertSame('op-3', $this->store->deletedRecord('north', self::KIND, $entry)?->operation->id);
+        self::assertNull($this->store->deletedRecord('north', self::KIND, $entry - 1), 'the entry of a change');
 
         // The id is given out again: the new record lives and does not show the log of the former one.
         $this->save('op-4', null, 'Z', event: RecordEvent::Created);
         self::assertSame([], $this->deletedIds());
+        self::assertNull($this->store->deletedRecord('north', self::KIND, $entry));
         self::assertSame(['op-4'], array_column($this->short($this->store->entriesOf($this->record(), 10)), 0));
         self::assertSame(1, $this->store->entriesOf($this->record(), 10)->total);
 
@@ -291,6 +300,7 @@ abstract class AuditStoreTestCase extends TestCase
         $second = $this->store->deletedOf('north', self::KIND, 1, 1);
         self::assertSame(['2', 'B-1', 3], [$second->items[0]->id, $second->items[0]->key, $second->total]);
         self::assertEquals(new Operation('op-3', 'Booking.Rebook', '7'), $second->items[0]->operation);
+        self::assertSame('2', $this->store->deletedRecord('north', self::KIND, $second->items[0]->entry)?->id);
     }
 
     public function testTheLogGoesWithTheTransactionOfTheCaller(): void

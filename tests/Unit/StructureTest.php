@@ -22,7 +22,7 @@ final class StructureTest extends TestCase
         );
         sort($names);
 
-        self::assertSame(['__construct', 'clear', 'deletedOf', 'entriesOf', 'write'], $names);
+        self::assertSame(['__construct', 'clear', 'deletedOf', 'deletedRecord', 'entriesOf', 'write'], $names);
     }
 
     public function testOnlyClearingUpdatesAndNothingDeletesRows(): void
