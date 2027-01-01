@@ -118,6 +118,15 @@ final class AuditStore
     }
 
     /**
+     * The deleted record behind the entry number of a row of deletedOf(); null when the number is no delete of that
+     * tenant and kind, or when the record exists again.
+     */
+    public function deletedRecord(string $tenant, string $kind, int $entry): ?DeletedRecord
+    {
+        return ($this->findDeleted)($tenant, $kind, 1, 0, null, $entry)->items[0] ?? null;
+    }
+
+    /**
      * Empties every value and the business key in all entries of the record and notes when and by whom (null: nobody
      * signed in). Who, when and action of the entries stay. Returns the number of rows emptied by this call; entries
      * written afterwards are not affected, so change or delete first and clear last.

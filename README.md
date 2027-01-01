@@ -60,6 +60,7 @@ $page = $store->entriesOf($booking, limit: 20, offset: 0);          // Page: ite
 $page->items[0]->changes;                                           // list<FieldChange>, merged per field
 
 $store->deletedOf('north', 'Hotel.booking', 20, 0, key: 'B-2027-1');  // Page of DeletedRecord
+$store->deletedRecord('north', 'Hotel.booking', $entry);             // by DeletedRecord::$entry, or null
 $store->clear($booking, actor: '9');                                // number of rows emptied
 ```
 

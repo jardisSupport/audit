@@ -17,7 +17,7 @@ use JardisSupport\Repository\Handler\QueryExecutor;
 final class FindDeleted
 {
     /**
-     * @param Closure(string, string, ?string): DbQueryBuilderInterface $selectDeleted
+     * @param Closure(string, string, ?string, ?int): DbQueryBuilderInterface $selectDeleted
      * @param Closure(?string): ?DateTimeImmutable $parseUtc
      */
     public function __construct(
@@ -30,21 +30,29 @@ final class FindDeleted
     /**
      * @return Page<DeletedRecord>
      */
-    public function __invoke(string $tenant, string $kind, int $limit, int $offset, ?string $key): Page
-    {
+    public function __invoke(
+        string $tenant,
+        string $kind,
+        int $limit,
+        int $offset,
+        ?string $key,
+        ?int $entry = null,
+    ): Page {
         $limit = max(0, $limit);
         $offset = max(0, $offset);
 
         $rows = $this->fetch(
-            ($this->selectDeleted)($tenant, $kind, $key)
+            ($this->selectDeleted)($tenant, $kind, $key, $entry)
                 ->select(
-                    'gone.record_id, gone.record_key, gone.operation_id, gone.action, gone.actor, '
-                    . 'gone.occurred_at, gone.cleared_at, gone.cleared_by'
+                    'gone.id, gone.record_id, gone.record_key, gone.operation_id, gone.action, '
+                    . 'gone.actor, gone.occurred_at, gone.cleared_at, gone.cleared_by'
                 )
                 ->orderBy('gone.id', 'DESC')
                 ->limit($limit, $offset)
         );
-        $counted = $this->fetch(($this->selectDeleted)($tenant, $kind, $key)->select('COUNT(*) AS total'));
+        $counted = $this->fetch(
+            ($this->selectDeleted)($tenant, $kind, $key, $entry)->select('COUNT(*) AS total')
+        );
 
         return new Page(array_map($this->build(...), $rows), (int) ($counted[0]['total'] ?? 0), $limit, $offset);
     }
@@ -75,6 +83,7 @@ final class FindDeleted
             $occurredAt,
             ($this->parseUtc)($row['cleared_at']),
             $row['cleared_by'],
+            (int) $row['id'],
         );
     }
 }

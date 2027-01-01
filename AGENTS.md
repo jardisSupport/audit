@@ -10,6 +10,7 @@ new AuditStore(DbConnectionInterface $connection, string $table = 'audit_entries
 public function write(Record $record, Operation $operation, RecordEvent $event, array $changes, ?string $key = null): void  // @param list<FieldChange>
 public function entriesOf(Record $record, int $limit, int $offset = 0): Page                                        // Page<Entry>, latest operation first
 public function deletedOf(string $tenant, string $kind, int $limit, int $offset = 0, ?string $key = null): Page     // Page<DeletedRecord>, latest delete first
+public function deletedRecord(string $tenant, string $kind, int $entry): ?DeletedRecord                             // by DeletedRecord::$entry; null when it exists again
 public function clear(Record $record, ?string $actor): int                                                         // rows emptied by this call
 
 // Handler/Change/CollectChanges: the values of one stored or deleted row -> list<FieldChange> for write()
