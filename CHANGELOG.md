@@ -6,6 +6,11 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-01
+
+First stable release. No code change against 0.1.5: the public API and the table `audit_entries` are now fixed and
+follow SemVer.
+
 ## [0.1.5] - 2027-01-01
 
 ### Added
